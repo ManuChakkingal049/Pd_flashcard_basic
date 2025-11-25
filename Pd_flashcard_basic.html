@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>PD Modelling Flashcards — Point-in-Time (PIT)</title>
+  <style>
+    :root{--bg:#0f172a;--card:#0b1220;--muted:#9aa4bd;--accent:#7c3aed;--glass:rgba(255,255,255,0.04)}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,Segoe UI,Roboto,system-ui,-apple-system,'Helvetica Neue',Arial;background:linear-gradient(180deg,#071028 0%, #071227 60%);color:#e6eef8}
+    header{padding:28px 24px;display:flex;align-items:center;gap:20px}
+    h1{margin:0;font-weight:600;font-size:20px}
+    .subtitle{color:var(--muted);font-size:13px}
+    .controls{display:flex;gap:12px;align-items:center;margin-left:auto}
+    input[type=search]{padding:10px 12px;border-radius:10px;border:none;background:var(--glass);color:inherit;min-width:260px}
+    select{padding:10px;border-radius:10px;border:none;background:var(--glass);color:inherit}
+    main{padding:20px}
+    .toolbar{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+    .stats{color:var(--muted);font-size:13px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.03);padding:18px;border-radius:14px;cursor:pointer;min-height:120px;display:flex;flex-direction:column;justify-content:space-between;transition:transform .18s,box-shadow .18s}
+    .card:hover{transform:translateY(-6px);box-shadow:0 10px 30px rgba(2,6,23,0.6)}
+    .front{font-weight:600;font-size:15px}
+    .meta{display:flex;gap:8px;align-items:center;margin-top:8px}
+    .pill{font-size:12px;padding:6px 8px;border-radius:999px;background:rgba(255,255,255,0.03);color:var(--muted)}
+    .back{display:none;margin-top:12px;color:#d7e6ff;font-size:13px}
+    .example{margin-top:8px;padding:10px;border-radius:10px;background:rgba(124,58,237,0.08);border:1px solid rgba(124,58,237,0.12);font-family:ui-monospace,monospace;font-size:13px}
+    .controls-right{display:flex;gap:8px}
+    .btn{padding:10px 12px;border-radius:10px;border:none;cursor:pointer;background:var(--accent);color:white;font-weight:600}
+    footer{padding:20px;color:var(--muted);font-size:13px;text-align:center}
+    .hidden{display:none}
+    /* Responsive */
+    @media (max-width:720px){header{flex-direction:column;align-items:flex-start} .controls{margin-left:0; width:100%; justify-content:space-between} input[type=search]{min-width:120px}}
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>PD Modelling Flashcards — PIT</h1>
+      <div class="subtitle">100 concise numeric-focused flashcards for Probability of Default (Point-in-Time) modelling</div>
+    </div>
+
+    <div class="controls">
+      <div style="display:flex;gap:8px;align-items:center">
+        <input id="search" type="search" placeholder="Search term, example, or tag..." />
+        <select id="categoryFilter" aria-label="Category filter">
+          <option value="all">All categories</option>
+        </select>
+        <select id="difficultyFilter" aria-label="Difficulty filter">
+          <option value="all">All difficulty</option>
+          <option value="Easy">Easy</option>
+          <option value="Medium">Medium</option>
+          <option value="Hard">Hard</option>
+        </select>
+      </div>
+      <div class="controls-right">
+        <button class="btn" id="shuffleBtn">Shuffle</button>
+        <button class="btn" id="exportBtn" style="background:#0ea5a4">Export JSON</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="toolbar"><div class="stats" id="count"></div></div>
+
+    <section class="grid" id="grid"></section>
+  </main>
+
+  <footer>Built for learning. Click a card to flip it. Use search & filters to narrow down topics.</footer>
+
+  <script>
+    // --- Flashcards data (100 concise cards) ---
+    const flashcards = [
+      {front: "WoE — Weight of Evidence", category: ["Binning"], difficulty:"Easy", back: "Definition: ln(percent of goods / percent of bads) in a bin. Use: encode categorical/ordinal predictors and make monotonic relationships. Interpretation: positive WoE -> higher proportion of goods vs bads.", example: "If bin A has 60% goods and 40% bads, WoE = ln(0.6/0.4) = 0.405."},
+      {front: "Information Value (IV)", category:["Binning"], difficulty:"Easy", back: "Definition: Sum over bins of (Good% - Bad%) * WoE. Use: variable predictive power. Rule-of-thumb: IV<0.02: useless, 0.02–0.1: weak, 0.1–0.3: medium, >0.3: strong.", example: "If two bins: bin1 (d=0.1,w=0.2), bin2 (d=-0.1,w=-0.2) → IV = 0.1*0.2 + (-0.1)*(-0.2)=0.04."},
+      {front: "Binning — supervised vs unsupervised", category:["Binning"], difficulty:"Easy", back: "Definition: Unsupervised bins by quantiles; supervised bins use target (bad rate) to create monotonic bins. Use: supervised preserves predictive relationship but risks leakage.", example: "Quantile binning into 5 buckets vs WoE-based monotone binning."},
+      {front: "Monotonic Binning", category:["Binning"], difficulty:"Medium", back: "Definition: Create bins where bad rate is monotonic with variable (increasing or decreasing). Use: simplifies model and supports WoE transformation.", example: "Score bins with bad rates 1%,2%,4%,7% is monotonic increasing."},
+      {front: "Coarse Classing", category:["Binning"], difficulty:"Medium", back: "Definition: Merge adjacent small bins to reduce noise and stabilize estimates. Use: reduce overfitting and improve IV reliability.", example: "Merge bins with <50 observations into neighbor bins."},
+      {front: "Bad Rate", category:["Basics"], difficulty:"Easy", back: "Definition: proportion of defaults (bads) in a segment. Use: baseline for calibration and monitoring.", example: "10 defaults out of 200 accounts → bad rate = 5%."},
+      {front: "Response / Target (Default) Definition", category:["Basics"], difficulty:"Easy", back: "Definition: How 'default' is defined for PD (e.g., 90+ days past due). Use: consistent target definition critical for PIT models.", example: "Default flagged if >=90 DPD within 12 months."},
+      {front: "PIT vs TTC", category:["Basics"], difficulty:"Medium", back: "Definition: PIT (Point-in-Time) uses current macro/behavioral info; TTC (Through-the-Cycle) smooths macro cycles. Use: PIT for short-term PD.", example: "PIT PD might vary monthly with unemployment; TTC smoother across cycle."},
+      {front: "Correlation (Pearson r)", category:["Multicollinearity"], difficulty:"Easy", back: "Definition: Linear association between two continuous variables, ranges -1..1. Use: detect dependencies; high abs(r) suggests potential multicollinearity.", example: "r = 0.85 → strong positive linear relationship."},
+      {front: "Spearman Rank Correlation", category:["Multicollinearity"], difficulty:"Medium", back: "Definition: Correlation of ranks; captures monotonic relationships (not just linear). Use when variables are ordinal or not normally distributed.", example: "Spearman rho = 0.92 indicates strong monotonic relation."},
+      {front: "Multicollinearity", category:["Multicollinearity"], difficulty:"Medium", back: "Definition: Predictors are highly correlated, inflating coefficient variance. Use: diagnose to improve model stability and interpretability.", example: "Features A and B with r=0.95 can cause unstable coefficients."},
+      {front: "VIF — Variance Inflation Factor", category:["Multicollinearity"], difficulty:"Medium", back: "Definition: VIF_j = 1/(1-R_j^2) where R_j^2 is R-squared of regressing feature j on others. Interpretation: VIF>5 (or 10) indicates multicollinearity concern.", example: "If R^2=0.8 for feature X vs others → VIF=1/(1-0.8)=5."},
+      {front: "Tolerance", category:["Multicollinearity"], difficulty:"Medium", back: "Definition: Tolerance = 1 - R^2_j; inverse of VIF. Low tolerance (e.g., <0.2) signals collinearity.", example: "R^2=0.9 → tolerance=0.1 → VIF=10."},
+      {front: "Condition Number", category:["Multicollinearity"], difficulty:"Hard", back: "Definition: Ratio of largest to smallest singular value of design matrix; large (>30) indicates collinearity or near-dependence.", example: "Condition number 120 implies strong numerical instability."},
+      {front: "Principal Component Analysis (PCA)", category:["Dimensionality"], difficulty:"Hard", back: "Definition: Orthogonal linear transformation to uncorrelated components; useful to mitigate multicollinearity but reduces interpretability.", example: "First PC explains 68% variance; use top PCs as features."},
+      {front: "Regularization (L1, L2)", category:["Modeling"], difficulty:"Medium", back: "Definition: Penalty on large coefficients (L1=Lasso, L2=Ridge). Use: reduce variance, handle multicollinearity, feature selection (L1).", example: "Ridge with alpha=1 shrinks coefficients toward zero."},
+      {front: "Logistic Regression — Odds", category:["Modeling"], difficulty:"Easy", back: "Definition: Odds = p/(1-p). Logistic regression models log-odds as linear function of predictors.", example: "p=0.2 → odds=0.25; log-odds = ln(0.25) = -1.386."},
+      {front: "Logistic Regression — Coefficient (β)", category:["Modeling"], difficulty:"Medium", back: "Definition: Change in log-odds per unit increase in predictor. Interpretation via odds ratio: exp(β).", example: "β=0.5 → odds ratio=exp(0.5)=1.65 → 65% increase in odds per unit."},
+      {front: "Odds Ratio (OR)", category:["Modeling"], difficulty:"Easy", back: "Definition: exp(β). OR>1 increases odds of default when predictor increases; OR<1 decreases odds.", example: "OR=0.6 means 40% lower odds per unit increase."},
+      {front: "Marginal Effect at the Mean (MEM)", category:["Interpretation"], difficulty:"Hard", back: "Definition: derivative of probability w.r.t a variable evaluated at mean predictor values. Use: absolute impact on PD.", example: "If MEM=0.02, +1 unit predictor → +2 percentage points PD at the mean."},
+      {front: "Average Marginal Effect (AME)", category:["Interpretation"], difficulty:"Hard", back: "Definition: Average of individual marginal effects across sample. Preferred for heterogenous datasets.", example: "AME=0.015 means average +1 unit → +1.5 percentage points PD."},
+      {front: "Sign of Coefficient", category:["Interpretation"], difficulty:"Easy", back: "Definition: Positive β → higher predictor increases log-odds (PD) after controlling for covariates. Always consider scale and WoE transforms.", example: "β(WoE_income) = -0.8 → higher WoE (more goods) reduces PD."},
+      {front: "p-value", category:["Inference"], difficulty:"Easy", back: "Definition: Probability of observing statistic at least as extreme if null is true. Use: test H0: β=0. Small p (e.g., <0.05) suggests evidence against H0.", example: "p=0.003 → significant at 0.01 level."},
+      {front: "t-statistic / z-statistic", category:["Inference"], difficulty:"Medium", back: "Definition: β / SE(β). For large samples, z-statistic used in logistic regression. Magnitude |z|>1.96 often significant at 5%.", example: "β=0.2, SE=0.05 → z=4 → p<0.0001."},
+      {front: "Confidence Interval (CI) for OR", category:["Inference"], difficulty:"Medium", back: "Definition: Exponentiate CI for β to get CI for OR. Use: assess precision of effect size.", example: "β=0.3 (CI 0.1–0.5) → OR=1.35 (CI 1.11–1.65)."},
+      {front: "Likelihood Ratio Test", category:["Inference"], difficulty:"Hard", back: "Definition: Compare nested models via -2*(LL_reduced - LL_full) ~ χ^2. Use: test joint significance of variables.", example: "ΔLL=5.9 with 2 df → χ^2=11.8 → p<0.01."},
+      {front: "Wald Test", category:["Inference"], difficulty:"Medium", back: "Definition: Tests H0: β=0 using β and its SE. For single parameter: (β/SE)^2 ~ χ^2(1).", example: "β=0.4, SE=0.2 → z=2 → p≈0.045."},
+      {front: "Score Test (Lagrange Multiplier)", category:["Inference"], difficulty:"Hard", back: "Definition: Tests inclusion of variables without estimating full model. Useful when full estimation is costly.", example: "Used to check single variable inclusion quickly."},
+      {front: "Goodness-of-Fit — Deviance", category:["Model Perf"], difficulty:"Medium", back: "Definition: -2 * log-likelihood; lower deviance = better fit. Compare deviance between models.", example: "Model A deviance 2100 vs B 2050 → B fits better."},
+      {front: "AIC & BIC", category:["Model Perf"], difficulty:"Medium", back: "Definition: AIC = 2k - 2LL; BIC = ln(n)k - 2LL. Penalize complexity; lower is better.", example: "AIC_A=420, AIC_B=410 → B preferred."},
+      {front: "ROC Curve", category:["Model Perf"], difficulty:"Easy", back: "Definition: Receiver Operating Characteristic — TPR vs FPR across thresholds. Use: visual discriminatory ability.", example: "Plot PD thresholds and compute TPR/FPR."},
+      {front: "AUC — Area Under ROC", category:["Model Perf"], difficulty:"Easy", back: "Definition: Probability the model ranks a random bad higher than random good. 0.5 = random, 1 = perfect.", example: "AUC=0.78 indicates good discrimination."},
+      {front: "KS Statistic", category:["Model Perf"], difficulty:"Medium", back: "Definition: Max difference between cumulative distributions of scores for goods and bads. Use: measure separation.", example: "KS=0.42 (42%) is strong separation."},
+      {front: "Gini Coefficient", category:["Model Perf"], difficulty:"Medium", back: "Definition: Gini = 2*AUC -1. Another discrimination metric. Gini 0.56 ↔ AUC 0.78.", example: "AUC=0.8 → Gini=0.6."},
+      {front: "Calibration", category:["Model Perf"], difficulty:"Medium", back: "Definition: Agreement between predicted PD and observed default frequency. Use: reliability diagrams, calibration-in-the-large, Spiegelhalter’s test.", example: "Predicted avg PD 4% vs observed 4.2% → small calibration bias."},
+      {front: "Brier Score", category:["Model Perf"], difficulty:"Medium", back: "Definition: Mean squared error between predicted probabilities and outcomes. Lower is better (0 perfect).", example: "Brier = mean((p_i - y_i)^2)."},
+      {front: "Population Stability Index (PSI)", category:["Monitoring"], difficulty:"Medium", back: "Definition: Measures shift in distribution between development and monitoring samples. PSI>0.25 indicates significant shift.", example: "PSI=0.18 → moderate shift."},
+      {front: "Ever-Default vs Periodic Default", category:["Basics"], difficulty:"Easy", back: "Definition: Ever-default flags if default happened any time; periodic counts defaults within window. Use consistent approach for PIT.", example: "Ever-default within 12 months vs 12-month point estimate."},
+      {front: "Sample Weighting", category:["Data Prep"], difficulty:"Medium", back: "Definition: Adjust sample to reflect population prevalence (e.g., up/down-sampling). Use: when development sample has different default rate than population.", example: "If sample default rate 20% but population 5%, weight observations accordingly."},
+      {front: "Class Imbalance", category:["Data Prep"], difficulty:"Medium", back: "Definition: Defaults usually rare; impacts model learning. Techniques: reweighting, resampling, stratified CV.", example: "1% default vs 99% non-default → need careful eval metrics."},
+      {front: "Cross-Validation (k-fold)", category:["Modeling"], difficulty:"Medium", back: "Definition: Partition sample into k folds to estimate out-of-sample performance. Use: 5- or 10-fold CV for stability.", example: "5-fold CV average AUC = mean of folds' AUCs."},
+      {front: "Time-based CV (rolling window)", category:["Modeling"], difficulty:"Hard", back: "Definition: Use temporal splits to respect time order for PIT models. Avoids look-ahead leakage.", example: "Train on months 1–12, validate on months 13–15, roll forward."},
+      {front: "Feature Engineering — Interaction Terms", category:["Feature Eng"], difficulty:"Medium", back: "Definition: Multiply or combine variables to allow non-additive effects. Use sparingly; test significance.", example: "Income*Delinquency_count as an interaction term."},
+      {front: "Feature Scaling", category:["Feature Eng"], difficulty:"Easy", back: "Definition: Standardization or normalization. For logistic with WoE not always required, but helpful for regularized models.", example: "z = (x - mean)/sd."},
+      {front: "Missing Value Strategy", category:["Data Prep"], difficulty:"Medium", back: "Definition: Impute (mean, median, model-based), or add missing indicators. Be careful with target leakage.", example: "Impute median age, add flag 'age_missing'."},
+      {front: "Outlier Handling", category:["Data Prep"], difficulty:"Medium", back: "Definition: Cap, transform (log), or bin outliers. Prevent extreme influence on coefficients.", example: "Cap income at 99th percentile."},
+      {front: "Scorecard Scaling", category:["Deployment"], difficulty:"Medium", back: "Definition: Convert log-odds to a score (e.g., 600 score = 50 points per decade). Use linear scaling of log-odds.", example: "Score = Offset + Factor * log-odds; Factor = PDO / ln(2)."},
+      {front: "PDO — Points to Double Odds", category:["Deployment"], difficulty:"Hard", back: "Definition: Points required to double the odds. Factor = PDO / ln(2) used in score scaling.", example: "PDO=20 → Factor = 20/0.693 = 28.85."},
+      {front: "Model Stability Index (MSI)", category:["Monitoring"], difficulty:"Medium", back: "Definition: Similar to PSI but at model score level; measures change in score distribution over time.", example: "MSI>0.25 indicates unstable scores."},
+      {front: "Kolmogorov–Smirnov by Bin", category:["Model Perf"], difficulty:"Medium", back: "Definition: KS performed across score bins to find max separation between goods and bads.", example: "Compute cumulative good% and bad% by score decile, KS=max difference."},
+      {front: "Lift Chart", category:["Model Perf"], difficulty:"Medium", back: "Definition: Shows enrichment of bads in top-scoring buckets vs random. Use: inspect targeting efficiency.", example: "Top decile contains 30% of bads → lift = 30/(10) = 3."},
+      {front: "Decile Analysis", category:["Model Perf"], difficulty:"Easy", back: "Definition: Partition scores into 10 equal groups to analyze bad rates, KS, lift, etc.", example: "Top decile bad rate 12% vs population 2%."},
+      {front: "Bootstrap for SE", category:["Inference"], difficulty:"Hard", back: "Definition: Resample with replacement to estimate standard errors of statistics when analytic SEs are unreliable.", example: "Bootstrap 1000 samples to get SE of AUC."},
+      {front: "Alpha / Significance Level", category:["Inference"], difficulty:"Easy", back: "Definition: Threshold for Type I error (commonly 0.05). Use to decide p-value cutoffs.", example: "α=0.05 → z critical ±1.96."},
+      {front: "Type I & Type II Errors", category:["Inference"], difficulty:"Medium", back: "Definition: Type I = false positive (reject true H0); Type II = false negative (fail to reject false H0).", example: "Setting α low reduces Type I but may increase Type II."},
+      {front: "Power of a Test", category:["Inference"], difficulty:"Hard", back: "Definition: Probability to detect effect of given size; power = 1 - β (β is Type II error).", example: "Power 0.8 often targeted in sample size planning."},
+      {front: "Sample Size for PD Model", category:["Design"], difficulty:"Hard", back: "Definition: Depends on event rate, desired power, number of predictors. Rule: have at least 10 events per variable (EPV) as a rough guide.", example: "With 20 predictors and EPV=10 → need 200 default events."},
+      {front: "Event Per Variable (EPV)", category:["Design"], difficulty:"Medium", back: "Definition: Number of default events divided by number of predictors. Low EPV → overfitting risk.", example: "100 defaults / 10 predictors → EPV=10."},
+      {front: "Scorecard Weighting for Deployment", category:["Deployment"], difficulty:"Medium", back: "Definition: Adjust score offsets to match target PD or business cutoffs; maintain monotonicity of predictors.", example: "Shift scores to target average PD 3%."},
+      {front: "Threshold Setting", category:["Deployment"], difficulty:"Medium", back: "Definition: Choose cutoff(s) for actions (approve, review, decline) based on risk appetite and economic costs.", example: "Cutoff score 550 -> decline; business chooses to balance default cost vs revenue."},
+      {front: "Cost-sensitive Decisioning", category:["Deployment"], difficulty:"Hard", back: "Definition: Use expected cost of false positives/negatives to pick thresholds and loss-minimizing policies.", example: "Expected loss = FP_cost * FP_rate + FN_cost * FN_rate."},
+      {front: "ROC vs Calibration Tradeoff", category:["Model Perf"], difficulty:"Medium", back: "Definition: Models with similar AUC can differ in calibration; both properties matter for PD use.", example: "Two models AUC 0.78; one overestimates PD systematically."},
+      {front: "Regular Monitoring Frequency", category:["Monitoring"], difficulty:"Easy", back: "Definition: Frequency depends on portfolio dynamics; common cadence: monthly for PIT, quarterly for TTC.", example: "Credit cards monitored monthly for score drift."},
+      {front: "Feature Drift Detection", category:["Monitoring"], difficulty:"Medium", back: "Definition: Detect changes in feature distributions via PSI, KL divergence, or control charts.", example: "Income distribution PSI >0.25 triggers review."},
+      {front: "Model Retraining Trigger", category:["Monitoring"], difficulty:"Medium", back: "Definition: Use PSI, MSI, performance degradation, or business events to trigger retraining.", example: "AUC drop >0.03 or PSI>0.25 -> retrain."},
+      {front: "Explainability (SHAP, LIME)", category:["Interpretation"], difficulty:"Hard", back: "Definition: Methods to attribute predictions to features. SHAP provides additive contribution per feature.", example: "SHAP value +0.03 increases PD by 3 percentage points for that case."},
+      {front: "Partial Dependence Plot (PDP)", category:["Interpretation"], difficulty:"Medium", back: "Definition: Average predicted outcome as a function of a feature, marginalizing others. Use: visualize effect shape.", example: "PDP shows PD rising with delinquency count."},
+      {front: "Calibration Plot (reliability diagram)", category:["Model Perf"], difficulty:"Medium", back: "Definition: Bin predicted probabilities and plot observed vs predicted default rates. Ideal = 45° line.", example: "Plot 10 bins; compare avg predicted vs observed PD per bin."},
+      {front: "Information Criteria for Variable Selection", category:["Modeling"], difficulty:"Medium", back: "Definition: Use AIC/BIC to compare variable subsets; lower favored with penalty for complexity.", example: "Backward elimination based on AIC decreases AIC by removing non-informative vars."},
+      {front: "Stepwise Selection — pros & cons", category:["Modeling"], difficulty:"Medium", back: "Definition: Automated selection (forward/backward). Pros: convenience. Cons: risk of overfitting and unstable selection.", example: "Stepwise may pick variables correlated by chance in sample."},
+      {front: "Scorecard Binning Diagnostics", category:["Binning"], difficulty:"Medium", back: "Definition: Check monotonicity, enough events per bin, IV contribution, and WoE stability across samples.", example: "Drop bins with <30 observations or unstable WoE across vintages."},
+      {front: "Variance Explained (R^2) in logistic", category:["Model Perf"], difficulty:"Hard", back: "Definition: Pseudo R^2 variants (McFadden, Cox & Snell). Use cautiously; compare nested models rather than absolute values.", example: "McFadden R^2 = 1 - (LL_full/LL_null)."},
+      {front: "Null Model (intercept-only)", category:["Modeling"], difficulty:"Easy", back: "Definition: Baseline model with intercept only. Use as reference for likelihood-based metrics and pseudo-R^2.", example: "LL_null used to compute McFadden R^2."},
+      {front: "Regular Recalibration", category:["Deployment"], difficulty:"Medium", back: "Definition: Update intercept or scaling to match current observed PD without changing feature effects to maintain rank ordering.", example: "Adjust intercept so mean predicted PD equals observed default rate."},
+      {front: "Bootstrap Confidence Interval for AUC", category:["Inference"], difficulty:"Hard", back: "Definition: Resample to get CI for AUC, useful when analytic approximations are poor.", example: "95% CI for AUC from bootstrap: (0.75, 0.81)."},
+      {front: "Clustered Standard Errors", category:["Inference"], difficulty:"Hard", back: "Definition: Adjust SEs when observations are correlated within clusters (e.g., customers, branches).", example: "Use cluster=customer_id if repeated measures exist."},
+      {front: "Nested vs Non-nested Model Comparison", category:["Inference"], difficulty:"Hard", back: "Definition: Nested models can be compared by LR test; non-nested require AIC/BIC or Vuong tests.", example: "Compare two different feature sets via AIC if not nested."},
+      {front: "Goodness-of-Fit — Hosmer-Lemeshow", category:["Model Perf"], difficulty:"Medium", back: "Definition: Divide data into groups and compare expected vs observed; p-value indicates misfit (sensitive to sample size).", example: "HL p=0.2 suggests acceptable fit (not rejected)."},
+      {front: "Rare Event Bias", category:["Modeling"], difficulty:"Hard", back: "Definition: Logistic estimates may be biased with very rare events; Firth correction or penalized likelihood can help.", example: "Use Firth logistic for 0.1% event rates to reduce bias."},
+      {front: "Empirical Logit", category:["Feature Eng"], difficulty:"Medium", back: "Definition: Transform continuous variable by computing logit of bin bad rate (with smoothing). Use for replacing raw continuous variable.", example: "emp_logit = ln((bad+0.5)/(good+0.5))."},
+      {front: "Calibration-in-the-large", category:["Model Perf"], difficulty:"Medium", back: "Definition: Difference between average predicted PD and observed default rate. Zero means overall calibration matches.", example: "Mean predicted 3% vs observed 4% → calibration-in-the-large = -1pp."},
+      {front: "Rejection Inference", category:["Data Prep"], difficulty:"Hard", back: "Definition: Methods to infer outcomes for rejected applicants to reduce sample selection bias (e.g., augmentation, parcelling).", example: "Augment rejected portfolio with scored PDs and weight accordingly."},
+      {front: "Nested Cross-Validation", category:["Modeling"], difficulty:"Hard", back: "Definition: Inner loop for hyperparameter tuning, outer loop for performance estimate to avoid optimistic bias.", example: "Use nested CV when selecting regularization strength."},
+      {front: "Threshold Metrics (Precision/Recall)", category:["Model Perf"], difficulty:"Medium", back: "Definition: Precision = TP/(TP+FP); Recall = TP/(TP+FN). Useful when class imbalance exists.", example: "At cutoff 0.2: precision 30%, recall 60%."},
+      {front: "F1 Score", category:["Model Perf"], difficulty:"Medium", back: "Definition: Harmonic mean of precision and recall, balances false positives and negatives.", example: "precision=0.4, recall=0.5 → F1=2*(0.4*0.5)/(0.9)=0.444."},
+      {front: "Calibration Slope", category:["Model Perf"], difficulty:"Medium", back: "Definition: Fit logit(observed) = a + b*logit(predicted); slope b close to 1 ideal. b<1 indicates overfitting (pred probs extreme).", example: "slope=0.85 implies predicted spread too wide; shrink needed."},
+      {front: "Rank Correlation (Spearman) for Stability", category:["Monitoring"], difficulty:"Medium", back: "Definition: Spearman between scores at two times to check rank stability. Low rho suggests re-ranking.", example: "rho=0.95 indicates strong rank stability."},
+      {front: "Information Value Stability", category:["Monitoring"], difficulty:"Medium", back: "Definition: Track IV over time for predictors; large IV drift may signal data or behavior change.", example: "IV drop from 0.25 to 0.08 -> variable losing predictive power."},
+      {front: "Target Leakage", category:["Data Prep"], difficulty:"Hard", back: "Definition: Predictor includes future information correlated with target (e.g., post-default flags). Causes over-optimistic PDs.", example: "Including 'collection_flag_next_month' when predicting current month default is leakage."},
+      {front: "Temporal Validation", category:["Modeling"], difficulty:"Medium", back: "Definition: Validate model on future time period to emulate deployment and detect decay.", example: "Train on 2019–2020, validate on 2021."},
+      {front: "Bootstrap Aggregation (Bagging)", category:["Modeling"], difficulty:"Medium", back: "Definition: Ensemble technique that reduces variance by averaging many bootstrapped models (trees often).", example: "Random Forest uses bagging across trees."},
+      {front: "Stacking Ensembles", category:["Modeling"], difficulty:"Hard", back: "Definition: Combine multiple model predictions via meta-model. Risk of leakage if not properly cross-validated.", example: "Use out-of-fold predictions for stacking to avoid leakage."},
+      {front: "Monotonic Constraints", category:["Modeling"], difficulty:"Medium", back: "Definition: Force relationship direction (e.g., higher delinquency -> higher PD) in tree-based models for interpretability.", example: "Set monotonic increasing constraint on delinquency feature."},
+      {front: "Shapiro-Wilk Test", category:["Stats"], difficulty:"Medium", back: "Definition: Test for normality. Useful for diagnostic assumptions; many PD variables non-normal, so non-parametric methods preferred.", example: "p<0.05 → reject normality."},
+      {front: "Transformations (log, sqrt)", category:["Feature Eng"], difficulty:"Easy", back: "Definition: Apply transforms to reduce skew or linearize relationships. Use when variable heavily right-skewed.", example: "log(income+1) reduces skew."},
+      {front: "Co-linearity vs Causality", category:["Concepts"], difficulty:"Easy", back: "Definition: Correlation ≠ causation. High correlation doesn't imply predictor causes default; causal analysis separate.", example: "Seasonal spending correlated with default but not causal necessarily."},
+      {front: "Exposure at Default (EAD)", category:["Credit Metrics"], difficulty:"Medium", back: "Definition: Expected exposure when default occurs. Important for expected loss but not PD model directly.", example: "EAD for credit card = current balance +% of limit utilization."},
+      {front: "Loss Given Default (LGD)", category:["Credit Metrics"], difficulty:"Medium", back: "Definition: Proportion of exposure lost after recovery. Complements PD for expected loss calculation.", example: "LGD=60% means recover 40% of exposure."},
+      {front: "Expected Loss (EL)", category:["Credit Metrics"], difficulty:"Medium", back: "Definition: EL = PD * EAD * LGD. Use for provisioning and capital estimates.", example: "PD=2%, EAD=1000, LGD=60% → EL=0.02*1000*0.6=12."},
+      {front: "Default Definition Window", category:["Design"], difficulty:"Easy", back: "Definition: Time horizon for defining default (e.g., 12-month PD); must be consistent across model lifecycle.", example: "12-month PD uses defaults observed within next 12 months from scoring date."},
+      {front: "Score Decay", category:["Monitoring"], difficulty:"Medium", back: "Definition: Reduction in predictive power over time due to behavioral or economic changes; monitor AUC over time.", example: "AUC drops from 0.78 to 0.72 across 6 months."},
+      {front: "Handling Categorical Variables", category:["Feature Eng"], difficulty:"Easy", back: "Definition: One-hot encoding, target encoding, or WoE encoding. WoE common in credit scorecards.", example: "Encode occupation by WoE bins."},
+      {front: "Target Encoding (Mean Encoding)", category:["Feature Eng"], difficulty:"Medium", back: "Definition: Replace category by mean target (smoothed). Beware of leakage; use CV or regularization.", example: "Category A mean default 5% -> encoded as 0.05 (with smoothing)."},
+      {front: "Information Leakage via Time", category:["Data Prep"], difficulty:"Hard", back: "Definition: Using future data or improperly time-sliced features leads to optimistic PIT PDs. Always respect time ordering.", example: "Using 30-day rolling default features that include the prediction window is leakage."},
+      {front: "Permutation Importance", category:["Interpretation"], difficulty:"Medium", back: "Definition: Measure feature importance by shuffling feature values and measuring performance drop. Model-agnostic.", example: "Drop in AUC after permuting income indicates importance."},
+      {front: "Regularization Path", category:["Modeling"], difficulty:"Hard", back: "Definition: Track coefficient values as penalty parameter changes to understand stability and variable selection behavior.", example: "As lambda increases, coefficients shrink toward zero."},
+      {front: "Early Stopping", category:["Modeling"], difficulty:"Medium", back: "Definition: Stop iterative algorithms when validation loss stops improving to avoid overfitting. Common for GBMs." , example: "Stop after 50 rounds with no improvement."},
+      {front: "Feature Interaction Detection", category:["Feature Eng"], difficulty:"Hard", back: "Definition: Identify pairs/groups of variables whose joint effect differs from additive effects; use trees or partial dependence to find interactions.", example: "High income mitigates effect of previous delinquency for some segments."},
+      {front: "Scorecard Points Assignment", category:["Deployment"], difficulty:"Medium", back: "Definition: Convert coefficients into integer points per bin for a human-interpretable scorecard.", example: "Bin WoE * Factor + offset → round to nearest integer points."},
+      {front: "Empirical Example — Compute WoE & IV", category:["Binning"], difficulty:"Easy", back: "Definition: Quick numeric example to compute WoE and IV for two bins.", example: "Bin1: goods=80, bads=20 (g%=0.8,b%=0.5) -> WoE=ln(0.8/0.5)=0.470; IV contribution=(0.8-0.5)*0.470=0.141."},
+      {front: "Empirical Example — VIF Calculation", category:["Multicollinearity"], difficulty:"Medium", back: "Definition: Numeric example to compute VIF from R^2 of regression of X on other features.", example: "R^2=0.6 → VIF=1/(1-0.6)=2.5."},
+      {front: "Empirical Example — Odds Ratio", category:["Interpretation"], difficulty:"Easy", back: "Definition: Convert β to OR and interpret percent change in odds.", example: "β= -0.223 → OR=exp(-0.223)=0.8 → 20% lower odds."},
+      {front: "Empirical Example — Marginal Effect", category:["Interpretation"], difficulty:"Hard", back: "Definition: Numeric MEM calculation for logistic: β * p*(1-p).", example: "β=0.5 and p(mean)=0.1 → MEM=0.5*0.1*0.9=0.045 → +4.5pp PD."},
+      {front: "Empirical Example — CI for OR", category:["Inference"], difficulty:"Medium", back: "Definition: Compute 95% CI for β and exponentiate.", example: "β=0.4, SE=0.15 -> CI β=(0.10,0.70) -> OR CI=(1.11,2.01)."},
+      {front: "Empirical Example — AUC Calculation (conceptual)", category:["Model Perf"], difficulty:"Medium", back: "Definition: AUC approximated by ranking; numeric calculation uses Mann-Whitney U equivalence.", example: "AUC = (sum of ranks of bads - n_bad*(n_bad+1)/2) / (n_bad*n_good)."},
+      {front: "Empirical Example — PSI Calculation", category:["Monitoring"], difficulty:"Medium", back: "Definition: PSI = Σ (actual_pct - expected_pct) * ln(actual_pct/expected_pct) over bins.", example: "If expected 10% vs actual 8% in a bin → contribution = (0.08-0.10)*ln(0.08/0.10)=..."},
+      {front: "Empirical Example — AIC Compute", category:["Model Perf"], difficulty:"Medium", back: "Definition: AIC = 2k - 2LL. Small numeric example.", example: "k=5, LL=-210 → AIC=10+420=430."},
+      {front: "Empirical Example — Convert log-odds to Score", category:["Deployment"], difficulty:"Medium", back: "Definition: Score = Offset + Factor * log-odds. Numeric scale example.", example: "Offset=600, Factor=20/ln(2)=28.85, log-odds=-1 -> Score = 600 + 28.85*(-1)=571.15."},
+      {front: "Empirical Example — Lift at Decile", category:["Model Perf"], difficulty:"Easy", back: "Definition: Compute lift for top decile numeric example.", example: "Top decile has 25% of bads while decile is 10% of population → lift=2.5."},
+      {front: "Empirical Example — Hosmer-Lemeshow (concept)", category:["Model Perf"], difficulty:"Medium", back: "Definition: Partition into groups; compute χ^2 comparing observed vs expected counts.", example: "Group into 10 bins, sum (O-E)^2/E across bins."},
+      {front: "Model Governance Essentials", category:["Governance"], difficulty:"Easy", back: "Definition: Documentation, versioning, backtests, approvals, and monitoring required for regulated PD models.", example: "Keep model card, data snapshot, and validation report."},
+      {front: "Model Card Components", category:["Governance"], difficulty:"Medium", back: "Definition: Describe intended use, data, performance, limitations, and monitoring plan.", example: "Include AUC, KS, PSI thresholds and retraining policy."},
+      {front: "Explainable Scorecards vs Blackbox", category:["Governance"], difficulty:"Medium", back: "Definition: Scorecards (WoE + points) are interpretable vs black-box ML (GBM) needing explainability tools.", example: "Scorecard allows per-bin point explanations to business."},
+      {front: "Regulatory Considerations (PD)", category:["Governance"], difficulty:"Hard", back: "Definition: Ensure model validation, stability, documentation, and fair lending checks as required by regulators.", example: "Fairness tests across protected groups; adverse impact analysis."},
+      {front: "Fair Lending & Bias Checks", category:["Governance"], difficulty:"Hard", back: "Definition: Assess model outcomes across protected attributes and mitigate disparate impact.", example: "Compare decline rates across groups; test adverse impact ratio."},
+      {front: "Backtesting PD Predictions", category:["Monitoring"], difficulty:"Medium", back: "Definition: Compare predicted PD to observed defaults over the target horizon; measure exceptions and recalibrate.", example: "Group accounts by decile and check observed default vs predicted."},
+      {front: "Economic Scenario Adjustment (PIT)", category:["Modeling"], difficulty:"Hard", back: "Definition: Incorporate macro variables (unemployment) or scenario stress adjustments to reflect current environment.", example: "Multiply baseline PD by stress factor derived from macro sensitivity."},
+      {front: "Macro Variables as Predictors", category:["Modeling"], difficulty:"Medium", back: "Definition: Include unemployment rate, GDP growth in PIT models to capture cycle effects; beware overfitting to noisy macro signals.", example: "β_unemp=0.2 means 1pp increase in unemployment increases log-odds by 0.2."},
+      {front: "Model Parsimony Principle", category:["Modeling"], difficulty:"Easy", back: "Definition: Favor simpler models that generalize well; avoid unnecessary predictors that add complexity with little gain.", example: "Prefer 10 stable predictors to 50 unstable ones."},
+      {front: "Stability Selection", category:["Modeling"], difficulty:"Hard", back: "Definition: Select features consistently chosen across resamples; helps find robust predictors.", example: "Keep features selected in >70% of bootstrap samples."},
+      {front: "Interpretation — Change in PD vs Change in Odds", category:["Interpretation"], difficulty:"Medium", back: "Definition: β translates to odds ratio; to get PD change, calculate p_new from odds_new and compare.", example: "At p=0.02, β=0.7 -> new odds multiply by exp(0.7)=2.01 -> new p≈0.04 → +2pp PD."},
+      {front: "Documentation Snippet — Variable Definition", category:["Governance"], difficulty:"Easy", back: "Definition: For each predictor include source, transform, imputation, bins, and WoE mapping in docs.", example: "variable: 'age', source: 'customer table', transform: 'binning & WoE', missing: 'median impute'"},
+      {front: "Common Pitfall — Overfitting to Development Sample", category:["Modeling"], difficulty:"Medium", back: "Definition: Model performs well in-sample but poorly out-of-sample due to data leakage, too many predictors, or unstable bins.", example: "High in-sample AUC 0.9 but OOS AUC 0.65 indicates overfit."},
+      {front: "Common Pitfall — Using Target-derived Features Incorrectly", category:["Data Prep"], difficulty:"Hard", back: "Definition: Features created using future outcomes (e.g., future utilization) cause leakage; ensure temporal separation.", example: "Don't use next-month balance when predicting current PD."},
+      {front: "Checklist — Pre-deployment", category:["Governance"], difficulty:"Easy", back: "Definition: Data checks, WoE monotonicity, IV thresholds, VIF checks, stability tests, documentation, and validation signoff.", example: "Run VIF<5 check, IV>0.02 threshold, PSI baseline."},
+      {front: "Checklist — Post-deployment Monitoring", category:["Monitoring"], difficulty:"Easy", back: "Definition: Monthly performance, PSI/MSI, calibration, AUC trends, and exception reporting.", example: "Alert if AUC falls by >0.03 or PSI>0.25."}
+    ];
+
+    // --- Utilities ---
+    const grid = document.getElementById('grid');
+    const searchEl = document.getElementById('search');
+    const categoryFilter = document.getElementById('categoryFilter');
+    const difficultyFilter = document.getElementById('difficultyFilter');
+    const countEl = document.getElementById('count');
+
+    // populate category options
+    const cats = new Set();
+    flashcards.forEach(c => c.category.forEach(t => cats.add(t)));
+    Array.from(cats).sort().forEach(cat => {
+      const opt = document.createElement('option'); opt.value = cat; opt.innerText = cat; categoryFilter.appendChild(opt);
+    });
+
+    function render(cards){
+      grid.innerHTML='';
+      countEl.innerText = `${cards.length} cards`;
+      cards.forEach((c, idx) => {
+        const card = document.createElement('article'); card.className='card';
+        const front = document.createElement('div'); front.className='front'; front.innerText = c.front;
+        const meta = document.createElement('div'); meta.className='meta';
+        const pillCat = document.createElement('div'); pillCat.className='pill'; pillCat.innerText = c.category.join(', ');
+        const pillDiff = document.createElement('div'); pillDiff.className='pill'; pillDiff.innerText = c.difficulty;
+        meta.appendChild(pillCat); meta.appendChild(pillDiff);
+        const back = document.createElement('div'); back.className='back'; back.innerHTML = `<div>${escapeHtml(c.back)}</div>` + (c.example ? `<div class="example">Example: ${escapeHtml(c.example)}</div>` : '');
+        card.appendChild(front); card.appendChild(meta); card.appendChild(back);
+        card.addEventListener('click', () => {
+          const showing = back.style.display === 'block';
+          back.style.display = showing ? 'none' : 'block';
+        });
+        grid.appendChild(card);
+      });
+    }
+
+    function escapeHtml(str){ return (''+str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+    function filterAndRender(){
+      const q = searchEl.value.trim().toLowerCase();
+      const cat = categoryFilter.value;
+      const diff = difficultyFilter.value;
+      const filtered = flashcards.filter(c => {
+        if(cat!=='all' && !c.category.includes(cat)) return false;
+        if(diff!=='all' && c.difficulty!==diff) return false;
+        if(!q) return true;
+        const combined = (c.front + ' ' + c.back + ' ' + (c.example||'') + ' ' + c.category.join(' ')).toLowerCase();
+        return combined.includes(q);
+      });
+      render(filtered);
+    }
+
+    // event listeners
+    searchEl.addEventListener('input', debounce(filterAndRender, 220));
+    categoryFilter.addEventListener('change', filterAndRender);
+    difficultyFilter.addEventListener('change', filterAndRender);
+
+    document.getElementById('shuffleBtn').addEventListener('click', () => {
+      shuffleArray(flashcards); filterAndRender();
+    });
+
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(flashcards, null, 2));
+      const dl = document.createElement('a'); dl.setAttribute('href', dataStr); dl.setAttribute('download', 'pd_flashcards.json'); document.body.appendChild(dl); dl.click(); dl.remove();
+    });
+
+    // helpers
+    function shuffleArray(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } }
+    function debounce(f, ms){ let t; return (...args) => { clearTimeout(t); t=setTimeout(()=>f(...args), ms); } }
+
+    // initial render
+    render(flashcards);
+  </script>
+</body>
+</html>
